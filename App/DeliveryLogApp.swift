@@ -56,7 +56,12 @@ struct DeliveryHome: View {
         .environment(\.timeZone, DeliveryCalendar.calendar.timeZone)
         .environment(\.locale, DeliveryFormat.japanese)
         .onOpenURL { url in
-            guard url.scheme == "deliverylog", url.host == "today" else { return }
+            guard url.scheme == "deliverylog" else { return }
+            if url.host == "settings" {
+                tab = .settings
+                return
+            }
+            guard url.host == "today" else { return }
             refreshDate()
             tab = .today
             focusRequest += 1

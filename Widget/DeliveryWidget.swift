@@ -3,16 +3,18 @@ import WidgetKit
 
 private struct DeliveryWidgetEntry: TimelineEntry {
     let date: Date
-    let parcelCount: Int?
+    let categoryName: String?
+    let focusCount: Int?
     let goal: Int?
     let progress: Double
     let paceLabel: String
     let paceCount: Int?
     let status: String?
+    var destination = "today"
 
     static func example(at date: Date) -> Self {
         Self(
-            date: date, parcelCount: 1_180, goal: 2_000, progress: 0.59,
+            date: date, categoryName: "配達", focusCount: 1_180, goal: 2_000, progress: 0.59,
             paceLabel: "今日の目安", paceCount: 103, status: nil
         )
     }
@@ -20,12 +22,19 @@ private struct DeliveryWidgetEntry: TimelineEntry {
     static func read(_ data: DeliveryData?, at date: Date) -> Self {
         guard let data else {
             return Self(
-                date: date, parcelCount: nil, goal: nil, progress: 0,
+                date: date, categoryName: nil, focusCount: nil, goal: nil, progress: 0,
                 paceLabel: "読み込めません", paceCount: nil, status: "アプリを開く"
             )
         }
 
         let summary = data.summary(for: date, asOf: date)
+        guard let categoryName = summary.focusCategoryName else {
+            return Self(
+                date: date, categoryName: nil, focusCount: nil, goal: nil, progress: 0,
+                paceLabel: "記録項目を追加", paceCount: nil, status: "設定を開く", destination: "settings"
+            )
+        }
+
         let saved = data.records[DeliveryCalendar.dayKey(date)] != nil
         let isRestDay = !data.plannedWorkday(date)
         let status = saved ? "今日の記録済み" : isRestDay ? "今日は休み" : nil
@@ -47,7 +56,7 @@ private struct DeliveryWidgetEntry: TimelineEntry {
         }
 
         return Self(
-            date: date, parcelCount: summary.parcelCount, goal: summary.goal,
+            date: date, categoryName: categoryName, focusCount: summary.focusCount, goal: summary.goal,
             progress: summary.progress, paceLabel: paceLabel, paceCount: paceCount, status: status
         )
     }
@@ -90,7 +99,9 @@ private struct DeliveryWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if family == .systemMedium {
+            if entry.categoryName == nil {
+                emptyState
+            } else if family == .systemMedium {
                 HStack(alignment: .top, spacing: 22) {
                     totals
                     Spacer(minLength: 0)
@@ -128,15 +139,32 @@ private struct DeliveryWidgetView: View {
                 )
             }
         }
-        .widgetURL(URL(string: "deliverylog://today"))
+        .widgetURL(URL(string: "deliverylog://\(entry.destination)"))
+    }
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("配完日誌")
+                .font(.caption.weight(.semibold))
+            Text(entry.paceLabel)
+                .font(.callout.weight(.bold))
+            if let status = entry.status {
+                Label(status, systemImage: "arrow.up.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(peach)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private var totals: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text("今月の宅急便")
-                .font(.caption.weight(.semibold))
+            if let name = entry.categoryName {
+                Text("今月の\(name)")
+                    .font(.caption.weight(.semibold))
+            }
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(entry.parcelCount?.formatted() ?? "—")
+                Text(entry.focusCount?.formatted() ?? "—")
                     .font(.system(size: family == .systemMedium ? 34 : 25, weight: .bold))
                     .monospacedDigit()
                     .layoutPriority(1)
@@ -146,7 +174,7 @@ private struct DeliveryWidgetView: View {
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(ivory.opacity(0.85))
                         .accessibilityLabel("目標 \(goal.formatted())個")
-                } else if entry.parcelCount != nil {
+                } else if entry.focusCount != nil {
                     Text("個")
                         .font(.caption2.weight(.semibold))
                 }
@@ -233,7 +261,7 @@ struct DeliveryProgressWidget: Widget {
             DeliveryWidgetView(entry: entry)
         }
         .configurationDisplayName("配完日誌")
-        .description("宅急便の月間配完数と、次の目安を確認できます。")
+        .description("集計項目の月間配完数と、次の目安を確認できます。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

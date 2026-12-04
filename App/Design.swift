@@ -77,10 +77,11 @@ struct SunsetCard: View {
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize = 49.0
 
     var body: some View {
+        let title = "今月の\(summary.focusCategoryName ?? "配完")"
         VStack(alignment: .leading, spacing: 5) {
-            Text("今月の宅急便").font(.subheadline.weight(.semibold))
+            Text(title).font(.subheadline.weight(.semibold))
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(DeliveryFormat.count(summary.parcelCount))
+                Text(DeliveryFormat.count(summary.focusCount))
                     .font(.system(size: numberSize, weight: .heavy)).monospacedDigit()
                     .contentTransition(.numericText())
                 Text(summary.goal.map { "/ \(DeliveryFormat.count($0)) 個" } ?? "個")
@@ -90,8 +91,8 @@ struct SunsetCard: View {
             .minimumScaleFactor(0.45)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(summary.goal.map {
-                "今月の宅急便 \(summary.parcelCount)個、目標 \($0)個"
-            } ?? "今月の宅急便 \(summary.parcelCount)個")
+                "\(title) \(summary.focusCount)個、目標 \($0)個"
+            } ?? "\(title) \(summary.focusCount)個")
             route
                 .padding(.top, 15)
                 .accessibilityHidden(true)
@@ -213,6 +214,7 @@ struct LedgerRow: View {
     let title: String
     let count: Int?
     let revenue: Int?
+    var archived = false
 
     var body: some View {
         LabeledContent {
@@ -224,7 +226,10 @@ struct LedgerRow: View {
                 }
             }.monospacedDigit()
         } label: {
-            Text(title).font(.subheadline.weight(.semibold))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.subheadline.weight(.semibold))
+                if archived { Text("削除済み").font(.caption2).foregroundStyle(Palette.muted) }
+            }
         }
         .foregroundStyle(Palette.ink)
         .accessibilityElement(children: .combine)

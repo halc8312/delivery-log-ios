@@ -16,7 +16,7 @@ struct HistoryScreen: View {
             DeliveryHeader(caption: "月末締め", title: "配完履歴")
             monthSelector
             monthlyLedger
-            if month == thisMonth {
+            if month == thisMonth && summary.focusCategoryName != nil {
                 PacePanel(summary: summary, title: "月末までの必要ペース")
             }
             calendarPanel
@@ -52,24 +52,32 @@ struct HistoryScreen: View {
     }
 
     private var monthlyLedger: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let shown = store.data.categories.filter { !$0.isArchived || summary.totals[$0.id] != nil }
+        return VStack(alignment: .leading, spacing: 10) {
             Text("月の実績").font(.headline)
-            LedgerRow(title: "宅急便", count: summary.parcelCount, revenue: summary.parcelRevenue)
-            Divider()
-            LedgerRow(title: "ネコポス", count: summary.mailCount, revenue: summary.mailRevenue)
+            if shown.isEmpty {
+                Text("この月の記録はありません").font(.subheadline).foregroundStyle(Palette.muted)
+            }
+            ForEach(shown) { category in
+                if category.id != shown.first?.id { Divider() }
+                let total = summary.totals[category.id]
+                LedgerRow(title: category.name, count: total?.count ?? 0, revenue: total?.revenue ?? 0,
+                          archived: category.isArchived)
+                    .accessibilityIdentifier("ledger-\(category.id)")
+            }
 
-            if month < thisMonth, let goal = summary.goal {
+            if month < thisMonth, let goal = summary.goal, let name = summary.focusCategoryName {
                 Divider()
-                LabeledContent("宅急便の月目標", value: "\(DeliveryFormat.count(goal))個")
+                LabeledContent("\(name)の月目標", value: "\(DeliveryFormat.count(goal))個")
                     .font(.subheadline)
             }
-            if month < thisMonth, let average = summary.average {
-                LabeledContent("宅急便の稼働日平均", value: "\(DeliveryFormat.average(average))個")
+            if month < thisMonth, let average = summary.average, let name = summary.focusCategoryName {
+                LabeledContent("\(name)の稼働日平均", value: "\(DeliveryFormat.average(average))個")
                     .font(.subheadline)
             }
-            if month == thisMonth, let projected = summary.projectedParcels {
+            if month == thisMonth, let projected = summary.projectedCount, let name = summary.focusCategoryName {
                 Divider()
-                LabeledContent("宅急便の月末見込み", value: "\(DeliveryFormat.count(projected))個")
+                LabeledContent("\(name)の月末見込み", value: "\(DeliveryFormat.count(projected))個")
                     .font(.subheadline)
             }
         }
@@ -107,7 +115,10 @@ struct HistoryScreen: View {
         let record = store.data.records[DeliveryCalendar.dayKey(date)]
         let isWorking = store.data.isWorkday(date)
         let isToday = calendar.isDate(date, inSameDayAs: today)
-        let caption = record.map { DeliveryFormat.count($0.parcels) } ?? (isWorking ? "・" : "休")
+        let focus = store.data.focusCategory
+        let count = focus.flatMap { record?.lines[$0.id]?.count }
+        let caption = count.map(DeliveryFormat.count) ?? (record != nil ? "✓" : isWorking ? "・" : "休")
+        let status = record != nil ? "記録済み" : isWorking ? "記録なし" : "休み"
         return Button { selectedDay = SelectedDay(date: date) } label: {
             VStack(spacing: 3) {
                 Text("\(number)").font(.subheadline.weight(isToday ? .heavy : .medium))
@@ -121,7 +132,7 @@ struct HistoryScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(DeliveryFormat.date(date, pattern: "M月d日（E）"))
-        .accessibilityValue(record.map { "宅急便\($0.parcels)個" } ?? (isWorking ? "記録なし" : "休み"))
+        .accessibilityValue(count.map { "\(focus?.name ?? "配完")\($0)個" } ?? status)
         .accessibilityIdentifier("day-\(DeliveryCalendar.dayKey(date))")
     }
 }
@@ -150,10 +161,16 @@ private struct DaySheet: View {
         NavigationStack {
             DeliveryPage {
                 DeliveryHeader(caption: DeliveryFormat.date(date, pattern: "yyyy年"), title: DeliveryFormat.date(date, pattern: "M月d日（E）"))
-                if date <= today {
-                    RecordEditor(record: entry, saveTitle: "この日の記録を保存") { record in
+                if date <= today, !store.data.activeCategories.isEmpty {
+                    RecordEditor(record: entry, categories: store.data.activeCategories,
+                                 preferredCategoryID: store.data.focusCategoryID, saveTitle: "この日の記録を保存") { record in
                         if store.update(confirmSave: true, { $0.records[key] = record }) { dismiss() }
                         else { takeSaveError() }
+                    }
+                }
+                ForEach(store.data.categories.filter(\.isArchived)) { category in
+                    if let line = entry?.lines[category.id] {
+                        LedgerRow(title: category.name, count: line.count, revenue: line.revenue, archived: true)
                     }
                 }
                 VStack(alignment: .leading, spacing: 10) {

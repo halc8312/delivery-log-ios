@@ -41,7 +41,8 @@ jobs:
           source = Path('build/attachments')
           destination = Path('build/save-confirmation')
           destination.mkdir(exist_ok=True)
-          expected = {f'save-confirmation-{screen}' for screen in ('today', 'history', 'settings')}
+          screens = ('today', 'history', 'settings', 'category-editor', 'category-history')
+          expected = {f'save-confirmation-{screen}' for screen in screens}
           for result in json.loads((source / 'manifest.json').read_text()):
               for attachment in result['attachments']:
                   name = attachment['suggestedHumanReadableName']
