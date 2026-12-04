@@ -1,0 +1,44 @@
+definitions:
+  scripts:
+    - &generate_xcode_project
+      name: Generate Xcode project
+      script: |
+        if ! command -v xcodegen >/dev/null 2>&1; then
+          brew install xcodegen
+        fi
+        xcodegen generate
+
+workflows:
+  ios-simulator:
+    name: iOS simulator tests
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    environment:
+      xcode: '26.5'
+    scripts:
+      - *generate_xcode_project
+      - name: Build and test
+        script: bash ci/test-ios.sh
+      - name: Package simulator app
+        script: |
+          ditto -c -k --keepParent build/simulator/Build/Products/Debug-iphonesimulator/DeliveryLog.app build/DeliveryLog-simulator.zip
+    artifacts:
+      - build/DeliveryLog-simulator.zip
+
+  ios-ad-hoc:
+    name: iPhone Ad Hoc build
+    instance_type: mac_mini_m2
+    max_build_duration: 25
+    environment:
+      xcode: '26.5'
+      ios_signing:
+        distribution_type: ad_hoc
+        bundle_identifier: dev.deliverylog.personal
+    scripts:
+      - *generate_xcode_project
+      - name: Apply app and widget signing profiles
+        script: xcode-project use-profiles --project DeliveryLog.xcodeproj
+      - name: Build signed IPA
+        script: xcode-project build-ipa --project DeliveryLog.xcodeproj --scheme DeliveryLog
+    artifacts:
+      - build/ios/ipa/*.ipa

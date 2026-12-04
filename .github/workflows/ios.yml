@@ -1,0 +1,49 @@
+name: iOS build and tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build and test
+        run: bash ci/test-ios.sh
+
+  device:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build unsigned iPhone app
+        run: |
+          xcodebuild build -project DeliveryLog.xcodeproj -scheme DeliveryLog \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO
+      - name: Package unsigned app
+        run: |
+          app=build/device/Build/Products/Release-iphoneos/DeliveryLog.app
+          test -f "$app/DeliveryLog"
+          test -f "$app/PlugIns/DeliveryWidget.appex/DeliveryWidget"
+          ditto -c -k --keepParent "$app" build/DeliveryLog-iPhone-unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeliveryLog-iPhone-unsigned
+          path: build/DeliveryLog-iPhone-unsigned.zip
+          if-no-files-found: error

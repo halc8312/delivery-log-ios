@@ -1,0 +1,37 @@
+# 配完日誌
+
+軽貨物の配完数を、仕事終わりに記録するためのiPhoneアプリです。iOS 17以降で使えます。
+
+## 使い方
+
+1. 「設定」で、固定で休む曜日と宅急便の月目標を入力します。目標は当月と翌月をそれぞれ設定できます。
+2. 業務終了後、「今日」で宅急便の配完数を直接入力して保存します。ネコポスは任意で、空欄のまま保存できます。
+3. 「履歴」で過去の入力を確認・編集できます。臨時休と振替出勤も日付ごとに変更できます。
+
+月目標は月末締めです。宅急便の累計、記録した稼働日の平均、残りの稼働日数、必要な1日あたりの個数を表示します。今日の実績を保存すると、必要ペースは次の稼働日からの計算に切り替わります。売上は宅急便1個182円、ネコポス1個50円で計算し、日・月ごとに品目別で表示します。
+
+ホーム画面で「配完日誌」のウィジェットを追加すると、宅急便の月間進捗と次の目安が見られます。タップすると今日の記録を開きます。
+
+日付と月の切り替えは日本時間（Asia/Tokyo）です。記録は端末のApp Groupコンテナに保存し、ウィジェットも同じ記録を読みます。入力・集計は圏外でも使えます。
+
+## ビルド
+
+macOSでXcodeとXcodeGenを用意します。アプリのフォルダで次のコマンドを実行してください。
+
+```sh
+brew install xcodegen
+xcodegen generate
+open DeliveryLog.xcodeproj
+```
+
+Xcodeで `DeliveryLog` スキームとiPhoneシミュレーターを選ぶと起動できます。`bash ci/test-ios.sh` でシミュレーター向けのビルドと集計テストを実行できます。このフォルダをGitHubリポジトリのルートとして使うと、GitHub Actionsでも同じチェックが動きます。
+
+Codemagicでは `ios-simulator` と `ios-ad-hoc` の2つのワークフローを選べます。前者はシミュレーター用のアプリを作ります。後者は署名済みIPAを作ります。
+
+### iPhone向けの署名
+
+- Apple Developerで `dev.deliverylog.personal` と `dev.deliverylog.personal.widget` を登録し、両方に同じApp Group `group.dev.deliverylog.personal` を割り当てます。
+- 同じiPhoneを含む本体・ウィジェット用のAd Hocプロファイルを作成し、対応するApple Distribution証明書とともにCodemagicのCode Signing Identitiesへ登録します。証明書の秘密鍵と `.mobileprovision` はリポジトリ外で管理します。
+- `ios-ad-hoc` のビルド成果物から、登録したiPhone向けのIPAを取得できます。
+
+初版はWindowsで開発しました。Xcodeのシミュレーターと実機での起動確認は、macOSでのビルド後に行います。
