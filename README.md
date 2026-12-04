@@ -24,7 +24,9 @@ xcodegen generate
 open DeliveryLog.xcodeproj
 ```
 
-Xcodeで `DeliveryLog` スキームとiPhoneシミュレーターを選ぶと起動できます。`bash ci/test-ios.sh` でシミュレーター向けのビルドと集計テストを実行できます。このフォルダをGitHubリポジトリのルートとして使うと、GitHub Actionsでも同じチェックが動きます。
+Xcodeで `DeliveryLog` スキームとiPhoneシミュレーターを選ぶと起動できます。`bash ci/test-ios.sh` でシミュレーター向けのビルドと集計テストを実行できます。
+
+GitHub Actionsの `iOS build and tests` では、標準のmacOSランナーでシミュレーターのテストを実行し、`DeliveryLog-iPhone-unsigned` として未署名のiPhone向けアプリを出力します。iPhoneへインストールするには、本体とウィジェットの両方に署名が必要です。
 
 Codemagicでは `ios-simulator` と `ios-ad-hoc` の2つのワークフローを選べます。前者はシミュレーター用のアプリを作ります。後者は署名済みIPAを作ります。
 
@@ -33,5 +35,3 @@ Codemagicでは `ios-simulator` と `ios-ad-hoc` の2つのワークフローを
 - Apple Developerで `dev.deliverylog.personal` と `dev.deliverylog.personal.widget` を登録し、両方に同じApp Group `group.dev.deliverylog.personal` を割り当てます。
 - 同じiPhoneを含む本体・ウィジェット用のAd Hocプロファイルを作成し、対応するApple Distribution証明書とともにCodemagicのCode Signing Identitiesへ登録します。証明書の秘密鍵と `.mobileprovision` はリポジトリ外で管理します。
 - `ios-ad-hoc` のビルド成果物から、登録したiPhone向けのIPAを取得できます。
-
-初版はWindowsで開発しました。Xcodeのシミュレーターと実機での起動確認は、macOSでのビルド後に行います。
