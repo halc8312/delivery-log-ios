@@ -26,6 +26,8 @@ targets:
       path: Configuration/App-Info.plist
       properties:
         CFBundleDisplayName: 配完日誌
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleURLTypes:
           - CFBundleTypeRole: Editor
             CFBundleURLName: dev.deliverylog.personal
@@ -59,6 +61,8 @@ targets:
       path: Configuration/Widget-Info.plist
       properties:
         CFBundleDisplayName: 配完日誌
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

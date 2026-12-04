@@ -8,6 +8,7 @@ final class SaveConfirmationTests: XCTestCase {
         continueAfterFailure = false
 
         let app = XCUIApplication()
+        app.launchEnvironment["DELIVERYLOG_UI_TEST_SAVE_DURATION"] = "8"
         app.launch()
         let cue = app.descendants(matching: .any)["saveConfirmation"].firstMatch
         let parcel = app.textFields["parcelInput"]
@@ -24,7 +25,9 @@ final class SaveConfirmationTests: XCTestCase {
         reveal(recordSave, in: app)
         XCTAssertTrue(recordSave.isEnabled)
         recordSave.tap()
-        checkConfirmation(cue, named: "save-confirmation-today")
+        attachScreenshot(named: "save-confirmation-today")
+        checkConfirmation(cue, after: "saving today's counts")
+        XCTAssertTrue(app.staticTexts["今日の実績"].waitForExistence(timeout: 5))
 
         app.tabBars.buttons["履歴"].tap()
         let formatter = DateFormatter()
@@ -38,14 +41,23 @@ final class SaveConfirmationTests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
         let mail = app.textFields["mailInput"]
         XCTAssertTrue(mail.waitForExistence(timeout: 5))
+        XCTAssertEqual(parcel.value as? String, "100")
         XCTAssertFalse(cue.exists)
         mail.tap()
         mail.typeText("8")
         let keyboardSave = app.buttons["keyboardSave"]
         XCTAssertTrue(keyboardSave.waitForExistence(timeout: 5))
         keyboardSave.tap()
+        let sheetDismissed = sheet.waitForNonExistence(timeout: 3)
+        attachScreenshot(named: "save-confirmation-history")
+        XCTAssertTrue(sheetDismissed)
+        checkConfirmation(cue, after: "saving an edit in history")
+        reveal(day, in: app)
+        day.tap()
+        XCTAssertTrue(mail.waitForExistence(timeout: 5))
+        XCTAssertEqual(mail.value as? String, "8")
+        sheet.buttons["閉じる"].tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 3))
-        checkConfirmation(cue, named: "save-confirmation-history")
 
         app.tabBars.buttons["設定"].tap()
         let goal = app.textFields["goalInput"]
@@ -61,26 +73,39 @@ final class SaveConfirmationTests: XCTestCase {
         reveal(settingsSave, in: app)
         XCTAssertTrue(settingsSave.isEnabled)
         settingsSave.tap()
-        checkConfirmation(cue, named: "save-confirmation-settings")
+        attachScreenshot(named: "save-confirmation-settings")
+        checkConfirmation(cue, after: "saving the monthly goal")
+        XCTAssertFalse(settingsSave.isEnabled)
+
+        app.terminate()
+        app.launch()
+        app.tabBars.buttons["設定"].tap()
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        XCTAssertEqual(goal.value as? String, "2000")
     }
 
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         let scrollView = app.scrollViews.firstMatch
-        for _ in 0..<6 where !element.isHittable {
+        for _ in 0..<6 {
+            if element.isHittable { return }
             scrollView.swipeUp()
         }
         XCTAssertTrue(element.isHittable, "Expected a reachable \(element.identifier) control")
     }
 
     @MainActor
-    private func checkConfirmation(_ cue: XCUIElement, named name: String) {
-        XCTAssertTrue(cue.waitForExistence(timeout: 2), "Expected \(name) to appear after saving")
+    private func attachScreenshot(named name: String) {
         let attachment = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation,
                                        uniformTypeIdentifier: "public.png")
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-        XCTAssertTrue(cue.waitForNonExistence(timeout: 4), "Expected \(name) to dismiss automatically")
+    }
+
+    @MainActor
+    private func checkConfirmation(_ cue: XCUIElement, after action: String) {
+        XCTAssertTrue(cue.waitForExistence(timeout: 3), "Expected confirmation after \(action)")
+        XCTAssertTrue(cue.waitForNonExistence(timeout: 12), "Expected confirmation to dismiss automatically")
     }
 }

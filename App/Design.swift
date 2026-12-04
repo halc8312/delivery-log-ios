@@ -167,6 +167,14 @@ struct SaveConfirmation: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dismissedEvent: UUID?
 
+    private var displayDuration: Duration {
+        #if DEBUG && targetEnvironment(simulator)
+        // A hosted simulator can take several seconds to query the accessibility tree and capture a frame.
+        if ProcessInfo.processInfo.environment["DELIVERYLOG_UI_TEST_SAVE_DURATION"] == "8" { return .seconds(8) }
+        #endif
+        return .seconds(2)
+    }
+
     var body: some View {
         ZStack {
             if let event, event != dismissedEvent {
@@ -177,15 +185,16 @@ struct SaveConfirmation: View {
                     .foregroundStyle(Palette.cream)
                     .background(Palette.button, in: Capsule())
                     .shadow(color: .black.opacity(0.14), radius: 4, y: 2)
+                    .allowsHitTesting(false)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("保存済み")
+                    .accessibilityAddTraits(.isStaticText)
                     .accessibilityIdentifier("saveConfirmation")
                     .id(event)
                     .transition(.opacity)
             }
         }
         .padding(.top, 6)
-        .allowsHitTesting(false)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: event)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dismissedEvent)
         .sensoryFeedback(.impact(weight: .light), trigger: event) { _, newEvent in newEvent != nil }
@@ -194,7 +203,7 @@ struct SaveConfirmation: View {
             if UIAccessibility.isVoiceOverRunning {
                 AccessibilityNotification.Announcement("保存しました").post()
             }
-            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            do { try await Task.sleep(for: displayDuration) } catch { return }
             dismissedEvent = event
         }
     }
