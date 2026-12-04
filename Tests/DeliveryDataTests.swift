@@ -105,6 +105,21 @@ final class DeliveryDataTests: XCTestCase {
         XCTAssertEqual(data.summary(for: today, asOf: today).average, 0)
     }
 
+    @MainActor
+    func testRejectedSaveKeepsDataAndShowsNoSuccessCue() async {
+        let store = DeliveryStore()
+        let original = store.data
+
+        let saved = store.update(confirmSave: true) { data in
+            data.records["invalid-date"] = DeliveryRecord(parcels: 10, mail: nil)
+        }
+
+        XCTAssertFalse(saved)
+        XCTAssertEqual(store.data, original)
+        XCTAssertNil(store.saveConfirmation)
+        XCTAssertNotNil(store.saveError)
+    }
+
     private func date(_ day: String) throws -> Date {
         try XCTUnwrap(DeliveryCalendar.date(for: day))
     }

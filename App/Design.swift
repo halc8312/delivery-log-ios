@@ -136,7 +136,7 @@ struct SaveButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: "checkmark")
+            Label(title, systemImage: "tray.and.arrow.down")
                 .font(.headline.weight(.bold))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 10)
@@ -145,8 +145,58 @@ struct SaveButton: View {
                 .foregroundStyle(enabled ? Palette.cream : Palette.muted)
                 .background(enabled ? Palette.button : Palette.line, in: .rect(cornerRadius: 15))
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(SavePressStyle())
         .disabled(!enabled)
+    }
+}
+
+private struct SavePressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .brightness(configuration.isPressed ? -0.10 : 0)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
+            .animation(configuration.isPressed || reduceMotion ? nil : .easeOut(duration: 0.14),
+                       value: configuration.isPressed)
+    }
+}
+
+struct SaveConfirmation: View {
+    let event: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dismissedEvent: UUID?
+
+    var body: some View {
+        ZStack {
+            if let event, event != dismissedEvent {
+                Label("保存済み", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .foregroundStyle(Palette.cream)
+                    .background(Palette.button, in: Capsule())
+                    .shadow(color: .black.opacity(0.14), radius: 4, y: 2)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("保存済み")
+                    .accessibilityIdentifier("saveConfirmation")
+                    .id(event)
+                    .transition(.opacity)
+            }
+        }
+        .padding(.top, 6)
+        .allowsHitTesting(false)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: event)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dismissedEvent)
+        .sensoryFeedback(.impact(weight: .light), trigger: event) { _, newEvent in newEvent != nil }
+        .task(id: event) {
+            guard let event, event != dismissedEvent else { return }
+            if UIAccessibility.isVoiceOverRunning {
+                AccessibilityNotification.Announcement("保存しました").post()
+            }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            dismissedEvent = event
+        }
     }
 }
 

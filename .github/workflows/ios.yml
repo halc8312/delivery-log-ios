@@ -19,7 +19,45 @@ jobs:
           brew install xcodegen
           xcodegen generate
       - name: Build and test
-        run: bash ci/test-ios.sh
+        id: tests
+        env:
+          DELIVERYLOG_RUN_UI_TESTS: '1'
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
+          mkdir -p build
+          bash ci/test-ios.sh -resultBundlePath build/SaveConfirmation.xcresult
+      - name: Extract save confirmation screenshots
+        if: ${{ !cancelled() && hashFiles('build/SaveConfirmation.xcresult/Info.plist') != '' }}
+        env:
+          EXPECT_SCREENSHOTS: ${{ steps.tests.outcome == 'success' }}
+        run: |
+          xcrun xcresulttool export attachments --path build/SaveConfirmation.xcresult --output-path build/attachments
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from shutil import copyfile
+
+          source = Path('build/attachments')
+          destination = Path('build/save-confirmation')
+          destination.mkdir(exist_ok=True)
+          expected = {f'save-confirmation-{screen}' for screen in ('today', 'history', 'settings')}
+          for result in json.loads((source / 'manifest.json').read_text()):
+              for attachment in result['attachments']:
+                  name = attachment['suggestedHumanReadableName']
+                  for prefix in expected:
+                      if name.startswith(prefix):
+                          copyfile(source / attachment['exportedFileName'], destination / f'{prefix}.png')
+          if os.environ['EXPECT_SCREENSHOTS'] == 'true':
+              missing = sorted(name for name in expected if not (destination / f'{name}.png').is_file())
+              if missing:
+                  raise SystemExit(f'Missing screenshots: {", ".join(missing)}')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && hashFiles('build/save-confirmation/*.png') != '' }}
+        with:
+          name: DeliveryLog-save-confirmation
+          path: build/save-confirmation/*.png
 
   device:
     if: github.event_name != 'pull_request'

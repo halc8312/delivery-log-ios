@@ -6,7 +6,6 @@ struct SettingsScreen: View {
     @State private var nextMonth = false
     @State private var targets: [String: String] = [:]
     @State private var restDraft: Set<Int>?
-    @State private var showSaved = false
     @FocusState private var targetFocused: Bool
 
     private let weekdays = ["日", "月", "火", "水", "木", "金", "土"]
@@ -20,10 +19,7 @@ struct SettingsScreen: View {
     private var target: Binding<String> {
         Binding(
             get: { targets[monthKey] ?? store.data.goals[monthKey].map { String($0) } ?? "" },
-            set: { newValue in
-                targets[monthKey] = newValue
-                showSaved = false
-            }
+            set: { targets[monthKey] = $0 }
         )
     }
     private var restDays: Set<Int> { restDraft ?? store.data.restWeekdays }
@@ -60,6 +56,7 @@ struct SettingsScreen: View {
                         .multilineTextAlignment(.trailing).monospacedDigit()
                         .font(.title3.weight(.bold))
                         .accessibilityLabel("宅急便の月目標")
+                        .accessibilityIdentifier("goalInput")
                     Text("個").font(.subheadline)
                 }
                 .padding(12)
@@ -88,7 +85,6 @@ struct SettingsScreen: View {
                             if selected { days.remove(weekday) }
                             else { days.insert(weekday) }
                             restDraft = days
-                            showSaved = false
                         } label: {
                             Text(weekdays[weekday - 1]).font(.subheadline.weight(.bold))
                                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -108,10 +104,7 @@ struct SettingsScreen: View {
             .background(Palette.surface, in: .rect(cornerRadius: 16))
 
             SaveButton(title: "設定を保存", enabled: valid && changed, action: save)
-            if showSaved {
-                Label("設定を保存しました", systemImage: "checkmark.circle")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.muted)
-            }
+                .accessibilityIdentifier("settingsSave")
             VStack(alignment: .leading, spacing: 9) {
                 Text("配完単価").font(.headline)
                 LabeledContent("宅急便", value: "\(DeliveryRecord.parcelRate)円／個")
@@ -121,27 +114,24 @@ struct SettingsScreen: View {
             .padding(16)
             .background(Palette.surface, in: .rect(cornerRadius: 16))
         }
-        .onChange(of: monthKey) { _, _ in
-            showSaved = false
-        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("閉じる") { targetFocused = false }
                 Button("保存", action: save).bold().disabled(!valid || !changed)
+                    .accessibilityIdentifier("keyboardSave")
             }
         }
     }
 
     private func save() {
         guard valid && changed else { return }
-        if store.update({ data in
+        if store.update(confirmSave: true, { data in
             for (key, text) in targets { data.goals[key] = targetValue(text) }
             data.restWeekdays = restDays
         }) {
             targets = [:]
             restDraft = nil
-            showSaved = true
             targetFocused = false
         }
     }

@@ -7,7 +7,6 @@ struct TodayScreen: View {
     let showHistory: () -> Void
     let showSettings: () -> Void
     @State private var isEditing = false
-    @State private var didSave = 0
 
     private var dayKey: String { DeliveryCalendar.dayKey(today) }
     private var record: DeliveryRecord? { store.data.records[dayKey] }
@@ -29,8 +28,7 @@ struct TodayScreen: View {
                     record: record, saveTitle: "今日の記録を保存", focusRequest: focusRequest,
                     autoFocus: isEditing, cancel: record == nil ? nil : { isEditing = false }
                 ) { entry in
-                    if store.update({ $0.records[dayKey] = entry }) {
-                        didSave += 1
+                    if store.update(confirmSave: true, { $0.records[dayKey] = entry }) {
                         isEditing = false
                     }
                 }
@@ -58,7 +56,6 @@ struct TodayScreen: View {
         .onChange(of: focusRequest, initial: true) { _, request in
             if request > 0 { isEditing = true }
         }
-        .sensoryFeedback(.success, trigger: didSave)
     }
 }
 
@@ -142,6 +139,7 @@ struct RecordEditor: View {
                     .font(.footnote).foregroundStyle(Palette.accent)
             }
             SaveButton(title: saveTitle, enabled: canSave, action: commit)
+                .accessibilityIdentifier("recordSave")
             if let cancel {
                 Button("キャンセル", action: cancel)
                     .font(.subheadline).frame(minHeight: 44)
@@ -155,6 +153,7 @@ struct RecordEditor: View {
                 Spacer()
                 Button("閉じる") { focused = nil }
                 Button("保存", action: commit).bold().disabled(!canSave)
+                    .accessibilityIdentifier("keyboardSave")
             }
         }
         .onChange(of: focusRequest, initial: true) { _, request in
@@ -189,6 +188,7 @@ struct RecordEditor: View {
                     .keyboardType(.numberPad).focused($focused, equals: field)
                     .font(.system(.title, design: .rounded).weight(.bold)).monospacedDigit()
                     .accessibilityLabel(field == .mail ? "ネコポスの配完個数、任意" : "宅急便の配完個数")
+                    .accessibilityIdentifier(field == .mail ? "mailInput" : "parcelInput")
                 Text("個").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.muted)
                     .accessibilityHidden(true)
             }

@@ -122,6 +122,7 @@ struct HistoryScreen: View {
         .buttonStyle(.plain)
         .accessibilityLabel(DeliveryFormat.date(date, pattern: "M月d日（E）"))
         .accessibilityValue(record.map { "宅急便\($0.parcels)個" } ?? (isWorking ? "記録なし" : "休み"))
+        .accessibilityIdentifier("day-\(DeliveryCalendar.dayKey(date))")
     }
 }
 
@@ -151,7 +152,7 @@ private struct DaySheet: View {
                 DeliveryHeader(caption: DeliveryFormat.date(date, pattern: "yyyy年"), title: DeliveryFormat.date(date, pattern: "M月d日（E）"))
                 if date <= today {
                     RecordEditor(record: entry, saveTitle: "この日の記録を保存") { record in
-                        if store.update({ $0.records[key] = record }) { dismiss() }
+                        if store.update(confirmSave: true, { $0.records[key] = record }) { dismiss() }
                         else { takeSaveError() }
                     }
                 }

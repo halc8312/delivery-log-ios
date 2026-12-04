@@ -50,6 +50,7 @@ struct DeliveryHome: View {
                 }
             }
         }
+        .overlay(alignment: .top) { SaveConfirmation(event: store.saveConfirmation) }
         .tint(Palette.accent)
         .environment(\.calendar, DeliveryCalendar.calendar)
         .environment(\.timeZone, DeliveryCalendar.calendar.timeZone)
@@ -92,6 +93,7 @@ struct DeliveryHome: View {
 final class DeliveryStore {
     private(set) var data = DeliveryData()
     private(set) var loadError: String?
+    private(set) var saveConfirmation: UUID?
     var saveError: String?
 
     init() { reload() }
@@ -106,15 +108,17 @@ final class DeliveryStore {
     }
 
     @discardableResult
-    func update(_ change: (inout DeliveryData) -> Void) -> Bool {
+    func update(confirmSave: Bool = false, _ change: (inout DeliveryData) -> Void) -> Bool {
         var updated = data
         change(&updated)
         do {
             try DeliveryStorage.save(updated)
             data = updated
+            if confirmSave { saveConfirmation = UUID() }
             WidgetCenter.shared.reloadTimelines(ofKind: "DeliveryProgressWidget")
             return true
         } catch {
+            saveConfirmation = nil
             saveError = error.localizedDescription
             return false
         }
