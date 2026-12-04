@@ -129,9 +129,11 @@ final class SaveConfirmationTests: XCTestCase {
         app.tabBars.buttons["今日"].tap()
         reveal(editRecord, in: app)
         editRecord.tap()
+        if closeRecordKeyboard.isHittable { closeRecordKeyboard.tap() }
         reveal(customInput, in: app)
         XCTAssertEqual(customInput.label, "ChilledBoxの配完個数")
-        replaceText(customInput, with: "3")
+        customInput.tap()
+        customInput.typeText("3")
         if closeRecordKeyboard.isHittable { closeRecordKeyboard.tap() }
         reveal(recordSave, in: app)
         recordSave.tap()
@@ -157,6 +159,7 @@ final class SaveConfirmationTests: XCTestCase {
         checkLedger(in: app, id: "mail", name: "ネコポス", count: "8個", revenue: "400円")
         reveal(editRecord, in: app)
         editRecord.tap()
+        if closeRecordKeyboard.isHittable { closeRecordKeyboard.tap() }
         reveal(customInput, in: app)
         XCTAssertFalse(app.textFields["mailInput"].exists)
         replaceText(customInput, with: "4")
@@ -174,7 +177,7 @@ final class SaveConfirmationTests: XCTestCase {
     @MainActor
     private func replaceText(_ field: XCUIElement, with text: String) {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         if let value = field.value as? String, value != field.placeholderValue, !value.isEmpty {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count))
         }

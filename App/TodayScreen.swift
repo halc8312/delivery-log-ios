@@ -38,7 +38,8 @@ struct TodayScreen: View {
                 RecordEditor(
                     record: record, categories: categories, preferredCategoryID: store.data.focusCategoryID,
                     saveTitle: "今日の記録を保存", focusRequest: focusRequest,
-                    autoFocus: isEditing, cancel: record == nil ? nil : { isEditing = false }
+                    autoFocus: isEditing && categories.count == 1,
+                    cancel: record == nil ? nil : { isEditing = false }
                 ) { entry in
                     if store.update(confirmSave: true, { $0.records[dayKey] = entry }) {
                         isEditing = false
